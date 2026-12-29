@@ -2,6 +2,8 @@
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
+# postinstall menjalankan `prisma generate` — schema harus sudah ada sebelum npm ci.
+COPY prisma ./prisma
 RUN npm ci || npm install
 
 FROM node:24-alpine AS builder
@@ -9,7 +11,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # DATABASE_URL hanya untuk generate client saat build; koneksi nyata diatur compose saat runtime.
-ENV DATABASE_URL="postgresql://kbs:kbs_dev_password@db:5432/kbs?schema=public"
+ENV DATABASE_URL="postgresql://kbs:kbs_dev_password@db:5433/kbs?schema=public"
 RUN npx prisma generate && npm run build
 
 FROM node:24-alpine AS runner

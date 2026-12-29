@@ -23,16 +23,17 @@ services:
     networks:
       - kbs_net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kbs} -d ${POSTGRES_DB:-kbs}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-kbs} -d ${POSTGRES_DB:-kbs}",
+        ]
       interval: 5s
       timeout: 3s
       retries: 10
 
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: kbs-app:latest
+    image: alkonusa/kbs:latest
     container_name: kbs-app
     restart: unless-stopped
     depends_on:
