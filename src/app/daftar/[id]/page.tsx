@@ -10,13 +10,14 @@ import {
   rejectedItems,
   subtotalsBySource,
   totalOf,
+  effectiveNominal,
   type TransferSourceLabel,
 } from "@/core/engine/alur-kas/alur-kas";
 import { prisma } from "@/lib/db";
 import { formatTanggal } from "@/lib/format";
 import { getAccount, getRole } from "@/lib/role";
 import { redirect } from "next/navigation";
-import { approveDireksi, forwardToQs, saveFinanceReview } from "../../actions";
+import { approveDireksi, forwardToQs, rejectDireksi, saveFinanceReview, savePotongan } from "../../actions";
 import { DecisionBadge, HistoryList, Messages, StatusBadge } from "../../components";
 
 export const dynamic = "force-dynamic";
@@ -38,14 +39,15 @@ export default async function DetailPage({
     where: { id },
     include: {
       project: true,
+      potongan: true,
       items: { orderBy: { urutan: "asc" } },
       history: { orderBy: { at: "asc" } },
     },
   });
   if (!s) notFound();
 
-  const isFinanceMode = s.status === "MENUNGGU_KEUANGAN" && role === "KEUANGAN";
-  const showPanel = hasil === "1" && s.status === "MENUNGGU_KEUANGAN";
+  const isFinanceMode = ["MENUNGGU_KEUANGAN", "DISETUJUI_PM", "DIKEMBALIKAN_QS"].includes(s.status) && role === "KEUANGAN";
+  const showPanel = hasil === "1" && (s.status === "MENUNGGU_KEUANGAN");
   const approved = approvedItems(s.items);
   const subs = subtotalsBySource(s.items);
   const labelOf = (key: string | null) => (key ? LABEL_BY_SOURCE[key] : "-");
@@ -61,6 +63,8 @@ export default async function DetailPage({
           <dt>Total pengajuan</dt><dd>{formatRupiah(totalOf(s.items))}</dd>
           <dt>Total disetujui</dt><dd>{formatRupiah(approvedTotal(s.items))}</dd>
           {s.qsNote ? <><dt>Catatan QS</dt><dd>{s.qsNote}</dd></> : null}
+          {s.direksiNote ? <><dt>Alasan Direksi</dt><dd>{s.direksiNote}</dd></> : null}
+          {s.status === "MENUNGGU_PM" || s.status === "DISETUJUI_PM" ? <><dt>Pemeriksaan PM</dt><dd><Link href={`/pm/${s.id}`}>Buka Pemeriksaan PM</Link></dd></> : null}
         </dl>
 
         {s.status === "MENUNGGU_KEUANGAN" && role !== "KEUANGAN" ? (
@@ -78,13 +82,16 @@ export default async function DetailPage({
             ))}
             <table>
               <thead>
-                <tr><th>Keterangan</th><th className="num">Nominal</th><th>Status Baris</th><th>Keterangan Transfer</th><th>Keputusan</th></tr>
+                <tr><th>Keterangan</th><th className="num">Nominal Awal</th><th className="num">Usulan PM</th><th className="num">Nominal Final (Keuangan)</th><th>Alasan Final</th><th>Status Baris</th><th>Keterangan Transfer</th><th>Keputusan</th></tr>
               </thead>
               <tbody>
                 {s.items.map((it, idx) => (
                   <tr key={it.id} className={it.keputusan === "DITOLAK" ? "rejected" : undefined}>
-                    <td>{it.keterangan}</td>
+                    <td>{it.keterangan}{it.alasanPm ? <span className="muted"> — PM: {it.alasanPm}</span> : null}</td>
                     <td className="num">{formatRupiah(it.nominal)}</td>
+                    <td className="num">{it.nominalUsulPm ? formatRupiah(it.nominalUsulPm) : "—"}</td>
+                    <td><input type="number" name="nominalFinal" min="1" step="0.01" defaultValue={it.nominalFinal ? String(it.nominalFinal) : it.nominalUsulPm ? String(it.nominalUsulPm) : String(it.nominal)} aria-label={`Nominal final ${it.keterangan}`} /></td>
+                    <td><input type="text" name="alasanFinal" defaultValue={it.alasanFinal} maxLength={500} placeholder="Bila final berbeda dari usulan PM" aria-label={`Alasan nominal final ${it.keterangan}`} /></td>
                     <td><DecisionBadge keputusan={it.keputusan} /></td>
                     <td>
                       <select name="sumber" defaultValue={it.sumberTransfer ? LABEL_BY_SOURCE[it.sumberTransfer] : ""} aria-label={`Keterangan transfer ${it.keterangan}`}>
@@ -118,13 +125,15 @@ export default async function DetailPage({
         ) : (
           <table>
             <thead>
-              <tr><th>Keterangan</th><th className="num">Nominal</th><th>Status Baris</th><th>Keterangan Transfer</th></tr>
+              <tr><th>Keterangan</th><th className="num">Nominal Awal</th><th className="num">Usulan PM</th><th className="num">Nominal Final</th><th>Status Baris</th><th>Keterangan Transfer</th></tr>
             </thead>
             <tbody>
               {s.items.map((it) => (
                 <tr key={it.id} className={it.keputusan === "DITOLAK" ? "rejected" : undefined}>
                   <td>{it.keterangan}</td>
                   <td className="num">{formatRupiah(it.nominal)}</td>
+                  <td className="num">{it.nominalUsulPm ? formatRupiah(it.nominalUsulPm) : "—"}</td>
+                  <td className="num">{it.nominalFinal ? formatRupiah(it.nominalFinal) : "—"}</td>
                   <td><DecisionBadge keputusan={it.keputusan} /></td>
                   <td>{labelOf(it.sumberTransfer)}</td>
                 </tr>
@@ -146,7 +155,7 @@ export default async function DetailPage({
                     {approved.map((it) => (
                       <tr key={it.id}>
                         <td>{it.keterangan}</td><td>{labelOf(it.sumberTransfer)}</td>
-                        <td className="num">{formatRupiah(it.nominal)}</td>
+                        <td className="num">{formatRupiah(effectiveNominal(it))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -170,13 +179,48 @@ export default async function DetailPage({
           </div>
         ) : null}
 
+        {s.status === "DISETUJUI_QS" ? (
+          <div className="card" style={{ marginTop: 16 }}>
+            <h3>Potongan Sisa Saldo KBS</h3>
+            {s.potongan ? (
+              <dl className="kv">
+                <dt>Sisa (SMEP / Bu Luluk / Bu Regina / Kantor)</dt><dd>{formatRupiah(s.potongan.sisaSmtp)} · {formatRupiah(s.potongan.sisaBuLuluk)} · {formatRupiah(s.potongan.sisaBuRegina)} · {formatRupiah(s.potongan.sisaKantor)}</dd>
+                <dt>Potongan</dt><dd>{formatRupiah(s.potongan.potSmtp)} · {formatRupiah(s.potongan.potBuLuluk)} · {formatRupiah(s.potongan.potBuRegina)} · {formatRupiah(s.potongan.potKantor)}</dd>
+              </dl>
+            ) : (
+              <p className="muted">Belum diisi. Sisa saldo diinput manual Keuangan sampai modul BKK tersedia.</p>
+            )}
+            {role === "KEUANGAN" ? (
+              <form action={savePotongan}>
+                <input type="hidden" name="submissionId" value={s.id} />
+                <div className="toolbar">
+                  <div className="field"><label htmlFor="sisa-SMEP">Sisa — Transfer by SMEP</label><input id="sisa-SMEP" name="sisa-SMEP" type="number" min="0" step="0.01" defaultValue={s.potongan ? String(s.potongan.sisaSmtp) : "0"} /></div>
+                  <div className="field"><label htmlFor="sisa-BU_LULUK">Sisa — Transfer by Bu Luluk</label><input id="sisa-BU_LULUK" name="sisa-BU_LULUK" type="number" min="0" step="0.01" defaultValue={s.potongan ? String(s.potongan.sisaBuLuluk) : "0"} /></div>
+                  <div className="field"><label htmlFor="sisa-BU_REGINA">Sisa — Transfer by Bu Regina</label><input id="sisa-BU_REGINA" name="sisa-BU_REGINA" type="number" min="0" step="0.01" defaultValue={s.potongan ? String(s.potongan.sisaBuRegina) : "0"} /></div>
+                  <div className="field"><label htmlFor="sisa-KANTOR">Sisa — Transfer by Kantor</label><input id="sisa-KANTOR" name="sisa-KANTOR" type="number" min="0" step="0.01" defaultValue={s.potongan ? String(s.potongan.sisaKantor) : "0"} /></div>
+                </div>
+                <p className="muted">Total potongan otomatis = min(total sisa saldo, total disetujui); potongan tiap sumber tidak melebihi total disetujui sumber itu.</p>
+                <div className="actions"><button type="submit">Simpan Potongan Sisa Saldo</button></div>
+              </form>
+            ) : null}
+            {role === "DIREKSI" && !s.potonganTersimpan ? <p className="muted">Menunggu Keuangan mengisi potongan sisa saldo sebelum dapat di-approve.</p> : null}
+          </div>
+        ) : null}
         <div className="actions">
           <button type="button" disabled title="Belum tersedia">Edit (nanti)</button>
-          {s.status === "DISETUJUI_QS" && role === "DIREKSI" ? (
+          {s.status === "DISETUJUI_QS" && role === "DIREKSI" && s.potonganTersimpan ? (
             <form action={approveDireksi} className="inline">
               <input type="hidden" name="submissionId" value={s.id} />
               <input type="hidden" name="next" value={`/daftar/${s.id}`} />
               <button type="submit">Approve ke Direksi</button>
+            </form>
+          ) : null}
+          {s.status === "DISETUJUI_QS" && role === "DIREKSI" ? (
+            <form action={rejectDireksi} className="inline">
+              <input type="hidden" name="submissionId" value={s.id} />
+              <input type="hidden" name="next" value={`/daftar/${s.id}`} />
+              <input type="text" name="direksiNote" required maxLength={500} placeholder="Alasan penolakan Direksi (wajib)" aria-label="Alasan penolakan Direksi" />
+              <button type="submit" className="danger">Tolak (Direksi)</button>
             </form>
           ) : null}
         </div>

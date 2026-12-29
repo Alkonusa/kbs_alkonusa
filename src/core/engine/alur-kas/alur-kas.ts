@@ -23,23 +23,36 @@ export const LABEL_BY_SOURCE: Record<string, TransferSourceLabel> = Object.fromE
 
 export const STATUS_LABELS: Record<string, string> = {
   DRAFT: "Draft",
+  MENUNGGU_PM: "Menunggu Project Manager",
+  DISETUJUI_PM: "Disetujui PM — Menunggu Keuangan",
+  DITOLAK_PM: "Ditolak Project Manager",
   MENUNGGU_KEUANGAN: "Menunggu Keuangan",
   DITOLAK_KEUANGAN: "Ditolak Keuangan",
   DIAJUKAN_QS: "Di QS — Menunggu Persetujuan",
+  DIKEMBALIKAN_QS: "Dikembalikan QS — Revisi Keuangan",
   TIDAK_DISETUJUI_QS: "Tidak Disetujui QS",
   DISETUJUI_QS: "Disetujui QS — Menunggu Direksi",
   DISETUJUI_DIREKSI: "Disetujui Direksi",
+  DITOLAK_DIREKSI: "Ditolak Direksi",
 };
 
 export type ItemLike = {
   nominal: string | number | Decimal;
+  nominalUsulPm?: string | number | Decimal | null;
+  nominalFinal?: string | number | Decimal | null;
   keputusan?: "DISETUJUI" | "DITOLAK" | null;
+  keputusanPm?: "DISETUJUI" | "DITOLAK" | null;
   sumberTransfer?: string | null; // label UI atau kunci enum
 };
 export type ItemWithSource = ItemLike & { sumberLabel?: TransferSourceLabel };
 
 const dec = (v: ItemLike["nominal"]) => new Decimal(v ?? 0);
 
+export function effectiveNominal(it: ItemLike): Decimal {
+  if (it.nominalFinal != null && String(it.nominalFinal) !== "") return dec(it.nominalFinal as ItemLike["nominal"]);
+  if (it.nominalUsulPm != null && String(it.nominalUsulPm) !== "") return dec(it.nominalUsulPm as ItemLike["nominal"]);
+  return dec(it.nominal);
+}
 export function totalOf(items: ItemLike[]): Decimal {
   return items.reduce((a, x) => a.plus(dec(x.nominal)), new Decimal(0));
 }
@@ -50,7 +63,7 @@ export function rejectedItems<T extends ItemLike>(items: T[]): T[] {
   return items.filter((x) => x.keputusan === "DITOLAK");
 }
 export function approvedTotal(items: ItemLike[]): Decimal {
-  return totalOf(approvedItems(items));
+  return approvedItems(items).reduce((a, x) => a.plus(effectiveNominal(x)), new Decimal(0));
 }
 
 /** Subtotal per sumber transfer (label UI), hanya baris disetujui. */
@@ -63,7 +76,7 @@ export function subtotalsBySource(items: ItemLike[]): Record<TransferSourceLabel
     const label =
       (it.sumberTransfer && LABEL_BY_SOURCE[it.sumberTransfer]) ||
       (it.sumberTransfer as TransferSourceLabel);
-    if (label in out) out[label] = out[label].plus(dec(it.nominal));
+    if (label in out) out[label] = out[label].plus(effectiveNominal(it));
   }
   return out;
 }
@@ -102,6 +115,8 @@ export const financeReviewSchema = z
         itemId: z.string().min(1),
         keputusan: z.enum(["DISETUJUI", "DITOLAK", "BELUM"]),
         sumber: z.string(),
+        nominalFinal: z.string().optional(),
+        alasanFinal: z.string().optional(),
       }),
     ),
   })
@@ -116,12 +131,52 @@ export const financeReviewSchema = z
     }
   });
 
+
+/** Hasil pemeriksaan PM: semua ditolak -> DITOLAK_PM; ada disetujui -> ADA_DISETUJUI. */
+export function pmOutcome(items: ItemLike[]): "DITOLAK_PM" | "ADA_DISETUJUI" | "BELUM_ADA_KEPUTUSAN" {
+  if (!items.some((x) => x.keputusanPm)) return "BELUM_ADA_KEPUTUSAN";
+  return items.some((x) => x.keputusanPm === "DISETUJUI") ? "ADA_DISETUJUI" : "DITOLAK_PM";
+}
+export const pmReviewSchema = z.object({
+  rows: z.array(
+    z.object({
+      itemId: z.string().min(1),
+      keputusanPm: z.enum(["DISETUJUI", "DITOLAK", "BELUM"]),
+      nominalUsulPm: z.string().optional(),
+      alasanPm: z.string().optional(),
+    }),
+  ),
+});
+export type PotonganKey = "SMEP" | "BU_LULUK" | "BU_REGINA" | "KANTOR";
+export const POTONGAN_KEYS: PotonganKey[] = ["SMEP", "BU_LULUK", "BU_REGINA", "KANTOR"];
+export type MoneyInput = string | number | Decimal | null | undefined;
+const m = (v: MoneyInput) => new Decimal(v ?? 0);
+/** Hitung potongan sisa saldo per sumber. totalPotongan=min(totalSisa,totalDisetujui); pot[s]<=approvedSub[s]. */
+export function hitungPotongan(approvedSub: Record<string, MoneyInput>, sisa: Record<string, MoneyInput>) {
+  const sub: Record<string, Decimal> = {}; const sis: Record<string, Decimal> = {}; const pot: Record<string, Decimal> = {};
+  let totalDisetujui = new Decimal(0); let totalSisa = new Decimal(0);
+  for (const k of POTONGAN_KEYS) { sub[k]=m(approvedSub[k]); sis[k]=m(sisa[k]).lt(0)?new Decimal(0):m(sisa[k]); totalDisetujui=totalDisetujui.plus(sub[k]); totalSisa=totalSisa.plus(sis[k]); }
+  const totalPotongan = Decimal.min(totalSisa, totalDisetujui);
+  for (const k of POTONGAN_KEYS) pot[k]=Decimal.min(sis[k], sub[k]);
+  let kurang = totalPotongan.minus(POTONGAN_KEYS.reduce((a,k)=>a.plus(pot[k]),new Decimal(0)));
+  for (const k of POTONGAN_KEYS) { if (kurang.lte(0)) break; const kap=sub[k].minus(pot[k]); if(kap.gt(0)){ const t=Decimal.min(kurang,kap); pot[k]=pot[k].plus(t); kurang=kurang.minus(t);} }
+  const diterima: Record<string, Decimal> = {};
+  for (const k of POTONGAN_KEYS) diterima[k]=sub[k].minus(pot[k]);
+  return { pot, diterima, totalDisetujui, totalSisa, totalPotongan, totalDiterima: totalDisetujui.minus(totalPotongan) };
+}
+export function subtotalKeyMap(items: ItemLike[]): Record<string, Decimal> {
+  const subs = subtotalsBySource(items) as unknown as Record<string, Decimal>;
+  return { SMEP: subs["Transfer by SMEP"], BU_LULUK: subs["Transfer by Bu Luluk"], BU_REGINA: subs["Transfer by Bu Regina"], KANTOR: subs["Transfer by Kantor"] };
+}
 export type RekapRow = {
   number: string;
   date: string; // yyyy-mm-dd
   project: string;
   totalDisetujui: Decimal;
   perSumber: Record<TransferSourceLabel, Decimal>;
+  totalPotongan?: Decimal;
+  totalDiterima?: Decimal;
+  perSumberDiterima?: Record<TransferSourceLabel, Decimal>;
 };
 
 /** Format CSV §8: BOM ditambah pemanggil, delimiter ';', semua nilai dikutip, CRLF. */
@@ -132,6 +187,8 @@ export function buildRekapCsv(rows: RekapRow[]): string {
     "Proyek",
     "Total Disetujui",
     ...TRANSFER_SOURCES,
+    "Total Potongan",
+    "Total Diterima",
   ];
   const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [
@@ -143,6 +200,8 @@ export function buildRekapCsv(rows: RekapRow[]): string {
         r.project,
         r.totalDisetujui.toFixed(2),
         ...TRANSFER_SOURCES.map((s) => r.perSumber[s].toFixed(2)),
+        (r.totalPotongan ?? new Decimal(0)).toFixed(2),
+        (r.totalDiterima ?? r.totalDisetujui).toFixed(2),
       ]
         .map(q)
         .join(";"),

@@ -9,12 +9,17 @@ datasource db {
 
 enum CashFlowStatus {
   DRAFT
+  MENUNGGU_PM
+  DISETUJUI_PM
+  DITOLAK_PM
   MENUNGGU_KEUANGAN
   DITOLAK_KEUANGAN
   DIAJUKAN_QS
+  DIKEMBALIKAN_QS
   TIDAK_DISETUJUI_QS
   DISETUJUI_QS
   DISETUJUI_DIREKSI
+  DITOLAK_DIREKSI
 }
 
 enum CashFlowDecision {
@@ -35,6 +40,7 @@ enum CashFlowRole {
   KEUANGAN
   QS
   DIREKSI
+  PROJECT_MANAGER
 }
 
 // Master proyek milik modul KBS sendiri (isolasi penuh, tanpa relasi ke modul lain).
@@ -61,6 +67,7 @@ model CashFlowAccount {
   members      CashFlowProjectMember[]
   adminOf      CashFlowProjectAdmin[]
   createdSubmissions CashFlowSubmission[]
+  potonganFilled CashFlowPotongan[]
 }
 
 // Sesi login (token asli hanya di cookie httpOnly; yang disimpan hash-nya).
@@ -109,6 +116,9 @@ model CashFlowSubmission {
   date        DateTime          @db.Date
   status      CashFlowStatus    @default(DRAFT)
   qsNote      String            @default("")
+  direksiNote String            @default("")
+  potonganTersimpan Boolean @default(false)
+  potongan    CashFlowPotongan?
   items       CashFlowItem[]
   history     CashFlowHistory[]
   activityLog CashFlowActivityLog[]
@@ -125,6 +135,11 @@ model CashFlowItem {
   submission      CashFlowSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   keterangan      String
   nominal         Decimal           @db.Decimal(18, 2)
+  nominalUsulPm   Decimal?          @db.Decimal(18, 2)
+  alasanPm        String            @default("")
+  keputusanPm     CashFlowDecision?
+  nominalFinal    Decimal?          @db.Decimal(18, 2)
+  alasanFinal     String            @default("")
   keputusan       CashFlowDecision?
   sumberTransfer  TransferSource?
   urutan          Int               @default(0)
@@ -132,6 +147,24 @@ model CashFlowItem {
   @@index([submissionId])
 }
 
+// Potongan sisa saldo KBS per sumber, diinput manual Keuangan (modul BKK belum tersedia).
+model CashFlowPotongan {
+  id           String            @id @default(cuid())
+  submissionId String            @unique
+  submission   CashFlowSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  sisaSmtp     Decimal           @db.Decimal(18, 2) @default(0)
+  sisaBuLuluk  Decimal           @db.Decimal(18, 2) @default(0)
+  sisaBuRegina Decimal           @db.Decimal(18, 2) @default(0)
+  sisaKantor   Decimal           @db.Decimal(18, 2) @default(0)
+  potSmtp      Decimal           @db.Decimal(18, 2) @default(0)
+  potBuLuluk   Decimal           @db.Decimal(18, 2) @default(0)
+  potBuRegina  Decimal           @db.Decimal(18, 2) @default(0)
+  potKantor    Decimal           @db.Decimal(18, 2) @default(0)
+  filledById   String?
+  filledBy     CashFlowAccount?  @relation(fields: [filledById], references: [id], onDelete: SetNull)
+  filledAt     DateTime          @default(now())
+  @@index([submissionId])
+}
 model CashFlowHistory {
   id           String             @id @default(cuid())
   submissionId String

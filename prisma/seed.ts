@@ -10,6 +10,7 @@ const DEMO_ACCOUNTS: { name: string; username: string; role: CashFlowRole }[] = 
   { name: "Budi Santoso", username: "budi", role: "KEUANGAN" },
   { name: "Dewi Lestari", username: "dewi", role: "QS" },
   { name: "Pak Agus Wijaya", username: "agus", role: "DIREKSI" },
+  { name: "Pak Karnoto", username: "karnoto", role: "PROJECT_MANAGER" },
 ];
 
 // Data demo §10: 5 pengajuan agar semua tahap dapat didemo. Idempoten (bersihkan lalu isi ulang).
@@ -34,6 +35,7 @@ async function main() {
   await prisma.$transaction(async (tx) => {
     await tx.cashFlowActivityLog.deleteMany();
     await tx.cashFlowHistory.deleteMany();
+    await tx.cashFlowPotongan.deleteMany();
     await tx.cashFlowItem.deleteMany();
     await tx.cashFlowSubmission.deleteMany();
     await tx.cashFlowProjectMember.deleteMany();
@@ -101,7 +103,7 @@ async function main() {
       { keterangan: "Ongkos tukang harian", nominal: 4000000, keputusan: "DISETUJUI", sumber: "KANTOR" },
     ], ["Diajukan Admin Proyek ke Keuangan", "Dicek Keuangan, diajukan ke QS"]);
 
-    await create("AKP-000002", p1.id, "MENUNGGU_KEUANGAN", new Date(base - 3000), [
+    await create("AKP-000002", p1.id, "MENUNGGU_PM", new Date(base - 3000), [
       { keterangan: "Material habis pakai", nominal: 2500000 },
       { keterangan: "Listrik sementara", nominal: 600000 },
     ], ["Diajukan Admin Proyek ke Keuangan"]);
@@ -118,6 +120,12 @@ async function main() {
     ], ["Diajukan Admin Proyek ke Keuangan", "Dicek Keuangan, diajukan ke QS", "Disetujui QS — menunggu Direksi"]);
 
     await tx.cashFlowCounter.create({ data: { id: 1, seq: 5 } });
+    // AKP-000005 sudah lewat QS; beri potongan tersimpan (nol) agar Direksi dapat approve.
+    const s5 = await tx.cashFlowSubmission.findFirst({ where: { number: "AKP-000005" } });
+    if (s5) {
+      await tx.cashFlowSubmission.update({ where: { id: s5.id }, data: { potonganTersimpan: true } });
+      await tx.cashFlowPotongan.create({ data: { submissionId: s5.id, filledById: accounts.get("budi") } });
+    }
   });
 
   console.log(`Seed selesai: 2 proyek, 5 pengajuan demo (AKP-000001..AKP-000005), ${DEMO_ACCOUNTS.length} akun demo (password "${DEMO_PASSWORD}").`);

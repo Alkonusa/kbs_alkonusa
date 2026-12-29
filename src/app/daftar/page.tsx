@@ -85,7 +85,9 @@ export default async function DaftarPage({
                   <td className="num">{formatRupiah(approvedTotal(r.items))}</td>
                   <td><StatusBadge status={r.status} /></td>
                   <td>
-                    {r.status === "DISETUJUI_QS" ? (
+                    {r.status === "DISETUJUI_QS" && !r.potonganTersimpan ? (
+                      <span className="muted">Menunggu potongan Keuangan</span>
+                    ) : r.status === "DISETUJUI_QS" ? (
                       role === "DIREKSI" ? (
                         <form action={approveDireksi} className="inline">
                           <input type="hidden" name="submissionId" value={r.id} />

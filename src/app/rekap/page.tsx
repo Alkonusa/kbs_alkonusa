@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Decimal from "decimal.js";
 import { Fragment } from "react";
 import {
   LABEL_BY_SOURCE,
@@ -33,10 +34,11 @@ export default async function RekapPage({
       ...(from ? { date: { gte: new Date(`${from}T00:00:00.000Z`) } } : {}),
       ...(to ? { date: { lte: new Date(`${to}T00:00:00.000Z`) } } : {}),
     },
-    include: { project: true, items: { orderBy: { urutan: "asc" } } },
+    include: { project: true, potongan: true, items: { orderBy: { urutan: "asc" } } },
     orderBy: { createdAt: "desc" },
   });
-  const total = rows.reduce((a, r) => a.plus(approvedTotal(r.items)), approvedTotal([]));
+  const potOf = (r: (typeof rows)[number]) => r.potongan ? new Decimal(r.potongan.potSmtp.toString()).plus(r.potongan.potBuLuluk.toString()).plus(r.potongan.potBuRegina.toString()).plus(r.potongan.potKantor.toString()) : new Decimal(0);
+  const total = rows.reduce((a, r) => a.plus(approvedTotal(r.items)).minus(potOf(r)), approvedTotal([]));
   const selected = detail ? rows.find((r) => r.id === detail) : undefined;
   const qs = new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString();
 
@@ -44,7 +46,7 @@ export default async function RekapPage({
     <section>
       <Messages msg={msg} error={error} />
       {exportKind ? (
-        <p className="msg err">Export {exportKind} belum tersedia — formatnya belum didefinisikan (placeholder). Gunakan Export CSV.</p>
+        <p className="msg err">Gunakan tombol Export Excel / PDF di bawah — format placeholder lama sudah digantikan export nyata.</p>
       ) : null}
       <div className="card">
         <h2>Rekap Pengajuan Disetujui Direksi</h2>
@@ -62,8 +64,8 @@ export default async function RekapPage({
         </form>
         <div className="toolbar" style={{ marginBottom: 12 }}>
           <a className="btn" href={`/api/rekap/export${qs ? `?${qs}` : ""}`}>Export CSV (.csv)</a>
-          <a className="btn ghost" href={`/rekap?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}), export: "Excel" })}`}>Export Excel (belum tersedia)</a>
-          <a className="btn ghost" href={`/rekap?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}), export: "PDF" })}`}>Export PDF (belum tersedia)</a>
+          <a className="btn" href={`/api/rekap/export/excel${qs ? `?${qs}` : ""}`}>Export Excel</a>
+          <a className="btn ghost" href={`/api/rekap/export/pdf${qs ? `?${qs}` : ""}`}>Export PDF</a>
         </div>
 
         {rows.length === 0 ? (
@@ -81,7 +83,7 @@ export default async function RekapPage({
                     <td>{r.number}</td>
                     <td>{formatTanggal(r.date)}</td>
                     <td>{r.project.name}</td>
-                    <td className="num">{formatRupiah(approvedTotal(r.items))}</td>
+                    <td className="num">{formatRupiah(approvedTotal(r.items).minus(potOf(r)))}</td>
                     <td className="muted">
                       SMEP {formatRupiah(subs["Transfer by SMEP"])} · Bu Luluk {formatRupiah(subs["Transfer by Bu Luluk"])} · Bu Regina {formatRupiah(subs["Transfer by Bu Regina"])} · Kantor {formatRupiah(subs["Transfer by Kantor"])}
                     </td>

@@ -36,6 +36,10 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/daftar", label: "Daftar Pengajuan" },
     { href: "/rekap", label: "Rekap & Export" },
   ],
+  PROJECT_MANAGER: [
+    { href: "/pm", label: "Pemeriksaan PM" },
+    { href: "/daftar", label: "Daftar Pengajuan" },
+  ],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -62,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <span className="brand-badge" aria-hidden="true">K</span>
             <div>
               <h1>Kas Proyek Mingguan (KBS)</h1>
-              <div className="sub">Admin Proyek → Keuangan → QS → Direksi → Rekap</div>
+              <div className="sub">Admin Proyek → PM → Keuangan → QS → Direksi → Rekap</div>
             </div>
           </div>
           <div className="userbar">

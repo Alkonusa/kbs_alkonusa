@@ -5,6 +5,7 @@ import {
   TRANSFER_SOURCES,
   approvedItems,
   approvedTotal,
+  effectiveNominal,
   formatRupiah,
   rejectedItems,
   subtotalsBySource,
@@ -58,15 +59,17 @@ export default async function QsDetailPage({
         </dl>
         <p className="muted">Read-only: hanya baris hasil cek Keuangan yang diteruskan ke QS. {rejectedItems(s.items).length} baris ditolak Keuangan tidak ikut.</p>
         <table>
-          <thead><tr><th>Keterangan</th><th>Keterangan Transfer</th><th className="num">Nominal</th></tr></thead>
+          <thead><tr><th>Keterangan</th><th className="num">Nominal Awal</th><th className="num">Usulan PM</th><th>Keterangan Transfer</th><th className="num">Nominal Final</th></tr></thead>
           <tbody>
             {approved.map((it) => (
               <tr key={it.id}>
                 <td>{it.keterangan}</td>
-                <td>{it.sumberTransfer ? LABEL_BY_SOURCE[it.sumberTransfer] : "-"}</td>
                 <td className="num">{formatRupiah(it.nominal)}</td>
+                <td className="num">{it.nominalUsulPm ? formatRupiah(it.nominalUsulPm) : "—"}</td>
+                <td>{it.sumberTransfer ? LABEL_BY_SOURCE[it.sumberTransfer] : "-"}</td>
+                <td className="num">{formatRupiah(effectiveNominal(it))}</td>
               </tr>
-            ))}
+            ))}   
           </tbody>
         </table>
         <dl className="kv" style={{ marginTop: 12 }}>
@@ -83,12 +86,12 @@ export default async function QsDetailPage({
           <form action={qsDecide} style={{ marginTop: 16 }}>
             <input type="hidden" name="submissionId" value={s.id} />
             <div className="field" style={{ marginBottom: 12 }}>
-              <label htmlFor="qsNote">Catatan QS (opsional)</label>
-              <textarea id="qsNote" name="qsNote" rows={3} maxLength={500} placeholder="Catatan singkat — koreksi rinci tetap via WA" />
+              <label htmlFor="qsNote">Catatan QS (wajib bila dikembalikan untuk revisi)</label>
+              <textarea id="qsNote" name="qsNote" rows={3} maxLength={500} placeholder="Catatan revisi untuk Keuangan" />
             </div>
             <div className="actions">
               <button type="submit" name="keputusan" value="DISETUJUI_QS">Setujui</button>
-              <button type="submit" name="keputusan" value="TIDAK_DISETUJUI_QS" className="danger">Tidak Setujui</button>
+              <button type="submit" name="keputusan" value="TIDAK_DISETUJUI_QS" className="danger">Kembalikan untuk Revisi</button>
             </div>
           </form>
         ) : s.status === "DIAJUKAN_QS" ? (
