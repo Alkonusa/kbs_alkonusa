@@ -1,0 +1,8 @@
+node_modules
+.next
+.env
+.env.local
+.git
+mockup
+promp_kbs.md
+*.md

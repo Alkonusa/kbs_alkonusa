@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CashFlowStatus {
+  DRAFT
+  MENUNGGU_KEUANGAN
+  DITOLAK_KEUANGAN
+  DIAJUKAN_QS
+  TIDAK_DISETUJUI_QS
+  DISETUJUI_QS
+  DISETUJUI_DIREKSI
+}
+
+enum CashFlowDecision {
+  DISETUJUI
+  DITOLAK
+}
+
+enum TransferSource {
+  SMEP
+  BU_LULUK
+  BU_REGINA
+  KANTOR
+}
+
+enum CashFlowRole {
+  SUPERADMIN
+  ADMIN_PROYEK
+  KEUANGAN
+  QS
+  DIREKSI
+}
+
+// Master proyek milik modul KBS sendiri (isolasi penuh, tanpa relasi ke modul lain).
+model CashFlowProject {
+  id            String              @id @default(cuid())
+  name          String              @unique
+  submissions   CashFlowSubmission[]
+  members       CashFlowProjectMember[]
+  admins        CashFlowProjectAdmin[]
+  createdAt     DateTime            @default(now())
+}
+
+// Akun pengguna KBS. SUPERADMIN mengelola master proyek & akun; role lain hanya
+// bertindak pada proyek tempat ia terdaftar (admin: CashFlowProjectAdmin, anggota: CashFlowProjectMember).
+model CashFlowAccount {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  username     String   @unique
+  passwordHash String
+  role         CashFlowRole
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  sessions     CashFlowSession[]
+  members      CashFlowProjectMember[]
+  adminOf      CashFlowProjectAdmin[]
+  createdSubmissions CashFlowSubmission[]
+}
+
+// Sesi login (token asli hanya di cookie httpOnly; yang disimpan hash-nya).
+model CashFlowSession {
+  id        String   @id @default(cuid())
+  accountId String
+  account   CashFlowAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([accountId])
+}
+
+// Anggota pelaksana KBS per proyek (slot default: QS, Keuangan, Direksi).
+model CashFlowProjectMember {
+  projectId String
+  project   CashFlowProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  accountId String
+  account   CashFlowAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  role      CashFlowRole
+
+  @@unique([projectId, accountId])
+  @@index([accountId])
+}
+
+// Admin Proyek per proyek: banyak account bisa ditugaskan, dipilih berdasarkan nama account.
+model CashFlowProjectAdmin {
+  projectId String
+  project   CashFlowProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  accountId String
+  account   CashFlowAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, accountId])
+  @@index([accountId])
+}
+
+model CashFlowSubmission {
+  id          String            @id @default(cuid())
+  // Terbit saat diajukan ke Keuangan; draft belum bernomor. Unik + dialokasi atomik via CashFlowCounter.
+  number      String?           @unique
+  projectId   String
+  project     CashFlowProject   @relation(fields: [projectId], references: [id])
+  createdById String?
+  createdBy   CashFlowAccount?  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  date        DateTime          @db.Date
+  status      CashFlowStatus    @default(DRAFT)
+  qsNote      String            @default("")
+  items       CashFlowItem[]
+  history     CashFlowHistory[]
+  activityLog CashFlowActivityLog[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model CashFlowItem {
+  id              String            @id @default(cuid())
+  submissionId    String
+  submission      CashFlowSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  keterangan      String
+  nominal         Decimal           @db.Decimal(18, 2)
+  keputusan       CashFlowDecision?
+  sumberTransfer  TransferSource?
+  urutan          Int               @default(0)
+
+  @@index([submissionId])
+}
+
+model CashFlowHistory {
+  id           String             @id @default(cuid())
+  submissionId String
+  submission   CashFlowSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  text         String
+  at           DateTime           @default(now())
+
+  @@index([submissionId])
+}
+
+// Penomoran AKP-000001… Di-increment atomik (UPDATE … RETURNING) dalam transaksi pembuatan pengajuan.
+model CashFlowCounter {
+  id  Int @id @default(1)
+  seq Int @default(0)
+}
+
+// Pengganti ActivityLog aplikasi utama untuk aplikasi standalone ini; ditulis dalam transaksi yang sama.
+model CashFlowActivityLog {
+  id           String             @id @default(cuid())
+  submissionId String?
+  submission   CashFlowSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  actorRole    String
+  actorId      String?
+  action       String
+  detail       String             @default("")
+  at           DateTime           @default(now())
+
+  @@index([submissionId])
+}

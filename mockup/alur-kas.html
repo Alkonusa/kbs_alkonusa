@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup Alur Kas Proyek Mingguan</title>
+<style>
+  :root{--bg:#f3f5f7;--card:#fff;--ink:#17202a;--muted:#667085;--line:#d9dee5;--blue:#175cd3;--green:#067647;--amber:#b54708;--red:#b42318;--radius:10px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#102a43;color:#fff;padding:16px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0}
+  header .sub{font-size:12px;opacity:.8}
+  nav{display:flex;gap:6px;flex-wrap:wrap;padding:12px 20px 0}
+  nav button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:600}
+  nav button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+  main{padding:16px 20px 40px;max-width:1150px;margin:0 auto}
+  section{display:none}
+  section.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
+  td.num,th.num{text-align:right}
+  input,select,textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+  input:disabled,select:disabled,textarea:disabled{background:#f2f4f7;color:var(--muted)}
+  label{font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px}
+  .field{margin-bottom:12px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:700px){.row{grid-template-columns:1fr}}
+  button.act{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer}
+  button.act:disabled{background:#b2c8ea;cursor:not-allowed}
+  button.ghost{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:600}
+  button.ghost:disabled{color:#98a2b3;cursor:not-allowed;background:#f2f4f7}
+  button.small{padding:5px 10px;font-size:13px}
+  button.danger{background:#fff;border:1px solid #f0b8b2;color:var(--red);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600}
+  button.okbtn{background:#ecfdf3;border:1px solid #a6f4c5;color:var(--green);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#eef2f6;color:#344054}
+  .badge.DRAFT{background:#f2f4f7;color:#475467}
+  .badge.MENUNGGU_KEUANGAN{background:#fffaeb;color:var(--amber)}
+  .badge.DIAJUKAN_QS{background:#eff8ff;color:var(--blue)}
+  .badge.DISETUJUI_QS{background:#ecfdf3;color:var(--green)}
+  .badge.DISETUJUI_DIREKSI{background:#027a48;color:#fff}
+  .badge.TIDAK_DISETUJUI_QS,.badge.DITOLAK_KEUANGAN{background:#fef3f2;color:var(--red)}
+  .badge.DISETUJUI{background:#ecfdf3;color:var(--green)}
+  .badge.DITOLAK{background:#fef3f2;color:var(--red)}
+  .badge.BELUM_DICEK{background:#fffaeb;color:var(--amber)}
+  .muted{color:var(--muted);font-size:13px}
+  .err{background:#fff1f0;border:1px solid #f5b5ae;color:var(--red);border-radius:8px;padding:10px 12px;margin-bottom:12px;display:none}
+  .ok{background:#ecfdf3;border:1px solid #a6f4c5;color:var(--green);border-radius:8px;padding:10px 12px;margin-bottom:12px;display:none}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  .toolbar .field{margin-bottom:0;min-width:160px}
+  .itemrow{display:grid;grid-template-columns:1.8fr 1fr auto;gap:8px;margin-bottom:8px;align-items:end}
+  @media(max-width:700px){.itemrow{grid-template-columns:1fr 1fr}}
+  .summary{display:flex;justify-content:space-between;align-items:center;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:12px 0}
+  .summary .total{font-size:18px;font-weight:700}
+  .hist{font-size:13px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px;white-space:pre-line}
+  .reviewpanel{border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:12px;background:#fcfcfd}
+  h2{font-size:16px;margin:0 0 12px}
+  h3{font-size:14px;margin:16px 0 8px}
+  tr.rejected td{color:var(--muted);text-decoration:line-through}
+  tr.rejected td .badge{text-decoration:none}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Mockup — Alur Kas Proyek Mingguan</h1>
+    <div class="sub">Data hanya di localStorage browser ini. Bukan data produksi. Mode demo: full admin (tanpa RBAC).</div>
+  </div>
+  <div style="margin-left:auto">
+    <button class="ghost small" id="btnReset" type="button">Reset Data Demo</button>
+  </div>
+</header>
+
+<nav id="mainNav">
+  <button type="button" data-tab="baru" class="active">Pengajuan Baru</button>
+  <button type="button" data-tab="daftar">Daftar Pengajuan Proyek</button>
+  <button type="button" data-tab="qs">Pemeriksaan QS</button>
+  <button type="button" data-tab="rekap">Rekap &amp; Export CSV</button>
+</nav>
+
+<main>
+  <div class="err" id="msgErr"></div>
+  <div class="ok" id="msgOk"></div>
+
+  <!-- 1. ADMIN PROYEK: PENGAJUAN BARU -->
+  <section id="tab-baru" class="active">
+    <div class="card">
+      <h2>Pengajuan Baru — Admin Proyek</h2>
+      <p class="muted">Satu pengajuan berisi rincian satu minggu. Tanggal pengajuan diisi bebas oleh admin. Setelah diajukan, pengajuan masuk ke antrean Keuangan.</p>
+      <form id="formRequest">
+        <div class="row">
+          <div class="field"><label>Proyek</label><select id="reqProject"></select></div>
+          <div class="field"><label>Tanggal Pengajuan</label><input id="reqDate" type="date" required></div>
+        </div>
+        <div id="itemBlocks"></div>
+        <div class="toolbar" style="margin-bottom:12px">
+          <button class="ghost" type="button" id="btnAddItem">+ Tambah Baris</button>
+        </div>
+        <div class="summary">
+          <span class="muted">Summary total pengajuan</span>
+          <span class="total" id="formTotal">Rp0</span>
+        </div>
+        <div class="toolbar">
+          <button class="act" type="submit">Ajukan ke Keuangan</button>
+          <button class="ghost" type="button" id="btnSaveDraft">Simpan Draft</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. DAFTAR PENGAJUAN -->
+  <section id="tab-daftar">
+    <div class="card">
+      <h2>Daftar Pengajuan Kas Proyek</h2>
+      <p class="muted">Urut dari pengajuan terbaru sampai terlama. Klik nomor pengajuan untuk melihat detail.</p>
+      <div class="toolbar" style="margin-bottom:12px">
+        <div class="field"><label>Status</label>
+          <select id="fStatus">
+            <option value="">Semua</option>
+            <option value="DRAFT">Draft</option>
+            <option value="MENUNGGU_KEUANGAN">Menunggu Keuangan</option>
+            <option value="DIAJUKAN_QS">Di QS (diproses)</option>
+            <option value="DISETUJUI_QS">Disetujui QS</option>
+            <option value="TIDAK_DISETUJUI_QS">Tidak Disetujui QS</option>
+            <option value="DISETUJUI_DIREKSI">Disetujui Direksi</option>
+            <option value="DITOLAK_KEUANGAN">Ditolak Keuangan</option>
+          </select>
+        </div>
+        <div class="field"><label>Proyek</label><select id="fProject"><option value="">Semua</option></select></div>
+        <button class="ghost" type="button" id="btnFilter">Terapkan Filter</button>
+      </div>
+      <div id="requestTable"></div>
+    </div>
+    <div class="card" id="detailCard" style="display:none">
+      <h2>Detail Pengajuan</h2>
+      <div id="detailBody"></div>
+    </div>
+  </section>
+
+  <!-- 4. QS: READ-ONLY -->
+  <section id="tab-qs">
+    <div class="card">
+      <h2>Pemeriksaan QS (Read-Only)</h2>
+      <p class="muted">Halaman yang sama dengan detail pengajuan, khusus pengajuan yang sudah diajukan Keuangan ke QS. Isi tidak dapat diubah; koreksi disampaikan via WA kepada admin.</p>
+      <div id="qsTable"></div>
+    </div>
+    <div class="card" id="qsDetailCard" style="display:none">
+      <h2>Detail Pengajuan — QS</h2>
+      <div id="qsDetailBody"></div>
+    </div>
+  </section>
+
+  <!-- 5. REKAP CSV -->
+  <section id="tab-rekap">
+    <div class="card">
+      <h2>Rekap Pengajuan &amp; Export</h2>
+      <p class="muted">Hanya pengajuan berstatus <strong>Disetujui Direksi</strong> yang masuk rekap, satu baris per pengajuan. Baris yang ditolak Keuangan tidak ikut. Klik <strong>Detail</strong> untuk rincian baris dan subtotal per sumber (SMEP, Bu Luluk, Bu Regina, Kantor).</p>
+      <div class="toolbar" style="margin-bottom:12px">
+        <div class="field"><label>Dari Tanggal Pengajuan</label><input id="expFrom" type="date"></div>
+        <div class="field"><label>Sampai Tanggal Pengajuan</label><input id="expTo" type="date"></div>
+        <button class="ghost" type="button" id="btnFilterRekap">Terapkan Filter</button>
+      </div>
+      <div class="toolbar" style="margin-bottom:12px">
+        <button class="act" type="button" id="btnExportAll">Export CSV (.csv)</button>
+        <button class="ghost" type="button" data-export-mock="Excel">Export Excel (mockup)</button>
+        <button class="ghost" type="button" data-export-mock="PDF">Export PDF (mockup)</button>
+      </div>
+      <div id="rekapBody"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const KEY = "alurKasMockup.v3";
+const SOURCES = ["Transfer by SMEP", "Transfer by Bu Luluk", "Transfer by Bu Regina", "Transfer by Kantor"];
+const $ = (s) => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const rp = (n) => "Rp" + Math.round(Number(n) || 0).toLocaleString("id-ID");
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function seed() {
+  const t = todayStr();
+  const item = (keterangan, nominal, keputusan, sumberTransfer) =>
+    ({ id: uid(), keterangan, nominal, keputusan: keputusan || null, sumberTransfer: sumberTransfer || "" });
+  return {
+    seq: 6,
+    projects: [
+      { id: "p1", name: "Gedung A — Jakarta" },
+      { id: "p2", name: "Jembatan B — Bekasi" },
+    ],
+    requests: [
+      { // sudah disetujui QS -> masuk rekap
+        id: uid(), number: "AKP-000004", status: "DISETUJUI_DIREKSI", projectId: "p1", date: t, createdAt: Date.now() - 1000,
+        qsNote: "", history: [{ at: t, text: "Diajukan Admin Proyek ke Keuangan" }, { at: t, text: "Dicek Keuangan, diajukan ke QS" }, { at: t, text: "Disetujui QS" }, { at: t, text: "Disetujui Direksi" }],
+        items: [
+          item("Sewa genset minggu ini", 7500000, "DISETUJUI", "Transfer by SMEP"),
+          item("Bahan bakar genset", 2500000, "DISETUJUI", "Transfer by SMEP"),
+          item("Konsumsi lapangan", 1750000, "DISETUJUI", "Transfer by Bu Luluk"),
+          item("Belanja di luar ketentuan", 900000, "DITOLAK", ""),
+        ],
+      },
+      { // sedang di QS
+        id: uid(), number: "AKP-000003", status: "DIAJUKAN_QS", projectId: "p2", date: t, createdAt: Date.now() - 2000,
+        qsNote: "", history: [{ at: t, text: "Diajukan Admin Proyek ke Keuangan" }, { at: t, text: "Dicek Keuangan, diajukan ke QS" }],
+        items: [
+          item("Sewa bekisting minggu 1", 15000000, "DISETUJUI", "Transfer by Bu Regina"),
+          item("Ongkos tukang harian", 4000000, "DISETUJUI", "Transfer by Kantor"),
+        ],
+      },
+      { // menunggu keuangan, belum dicek
+        id: uid(), number: "AKP-000002", status: "MENUNGGU_KEUANGAN", projectId: "p1", date: t, createdAt: Date.now() - 3000,
+        qsNote: "", history: [{ at: t, text: "Diajukan Admin Proyek ke Keuangan" }],
+        items: [
+          item("Material habis pakai", 2500000, null, ""),
+          item("Listrik sementara", 600000, null, ""),
+        ],
+      },
+      { // sebagian sudah dicek keuangan
+        id: uid(), number: "AKP-000001", status: "MENUNGGU_KEUANGAN", projectId: "p2", date: t, createdAt: Date.now() - 4000,
+        qsNote: "", history: [{ at: t, text: "Diajukan Admin Proyek ke Keuangan" }, { at: t, text: "Sebagian baris dicek Keuangan" }],
+        items: [
+          item("Sewa alat berat", 20000000, "DISETUJUI", "Transfer by SMEP"),
+          item("Klaim tanpa bukti", 1000000, "DITOLAK", ""),
+          item("Solar lapangan", 3000000, null, ""),
+        ],
+      },
+      { // disetujui QS, menunggu approve Direksi
+        id: uid(), number: "AKP-000005", status: "DISETUJUI_QS", projectId: "p1", date: t, createdAt: Date.now() - 500,
+        qsNote: "", history: [{ at: t, text: "Diajukan Admin Proyek ke Keuangan" }, { at: t, text: "Dicek Keuangan, diajukan ke QS" }, { at: t, text: "Disetujui QS — menunggu Direksi" }],
+        items: [
+          item("Angkutan material minggu ini", 4500000, "DISETUJUI", "Transfer by Kantor"),
+          item("Sewa scaffolding", 8000000, "DISETUJUI", "Transfer by SMEP"),
+        ],
+      },
+    ],
+  };
+}
+
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { state = seed(); }
+let selectedId = null;      // detail di tab Daftar
+let selectedQsId = null;    // detail di tab QS
+let reviewPanelId = null;   // pengajuan yang sedang menampilkan ringkasan hasil cek Keuangan
+let selectedRecapId = null; // pengajuan yang detailnya dibuka di tab Rekap
+
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function projectName(id) { const p = state.projects.find((x) => x.id === id); return p ? p.name : "-"; }
+function totalOf(r) { return r.items.reduce((a, x) => a + (Number(x.nominal) || 0), 0); }
+function approvedItems(r) { return r.items.filter((x) => x.keputusan === "DISETUJUI"); }
+function approvedTotal(r) { return approvedItems(r).reduce((a, x) => a + (Number(x.nominal) || 0), 0); }
+function rejectedItems(r) { return r.items.filter((x) => x.keputusan === "DITOLAK"); }
+function sortedRequests() { return [...state.requests].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); }
+
+function showMsg(kind, text) {
+  const e = $("#msgErr"), o = $("#msgOk");
+  e.style.display = "none"; o.style.display = "none";
+  if (!text) return;
+  const el = kind === "err" ? e : o;
+  el.textContent = text; el.style.display = "block";
+}
+
+/* ---------- 1. Form pengajuan baru (Admin Proyek) ---------- */
+function itemRow(it) {
+  return `<div class="itemrow">
+    <div><label>Keterangan</label><input class="item-desc" value="${esc(it?.keterangan || "")}" placeholder="Keterangan pengeluaran"></div>
+    <div><label>Nominal (Rp)</label><input class="item-amount" type="number" min="0" step="1000" value="${it ? it.nominal : ""}" placeholder="0"></div>
+    <button class="danger" type="button" data-del-item>Hapus</button>
+  </div>`;
+}
+function recalcFormTotal() {
+  let grand = 0;
+  document.querySelectorAll("#itemBlocks .item-amount").forEach((i) => { grand += Number(i.value) || 0; });
+  $("#formTotal").textContent = rp(grand);
+}
+function resetForm() {
+  $("#itemBlocks").innerHTML = itemRow(null);
+  $("#reqDate").value = todayStr();
+  recalcFormTotal();
+}
+function submitRequest(asDraft) {
+  showMsg("err", "");
+  const errors = [];
+  const date = $("#reqDate").value;
+  const projectId = $("#reqProject").value;
+  if (!projectId) errors.push("Pilih proyek");
+  if (!date) errors.push("Tanggal pengajuan wajib diisi");
+  const items = [];
+  document.querySelectorAll("#itemBlocks .itemrow").forEach((row, i) => {
+    const keterangan = row.querySelector(".item-desc").value.trim();
+    const nominal = Number(row.querySelector(".item-amount").value) || 0;
+    if (!keterangan) errors.push(`Baris ${i + 1}: keterangan wajib diisi`);
+    if (nominal <= 0) errors.push(`Baris ${i + 1}: nominal harus > 0`);
+    items.push({ id: uid(), keterangan, nominal, keputusan: null, sumberTransfer: "" });
+  });
+  if (!items.length) errors.push("Minimal satu baris pengajuan");
+  if (errors.length) { showMsg("err", errors.join(" | ")); return; }
+
+  const r = {
+    id: uid(),
+    number: asDraft ? null : "AKP-" + String(state.seq++).padStart(6, "0"),
+    status: asDraft ? "DRAFT" : "MENUNGGU_KEUANGAN",
+    projectId, date, createdAt: Date.now(), qsNote: "",
+    history: [{ at: todayStr(), text: asDraft ? "Draft dibuat Admin Proyek" : "Diajukan Admin Proyek ke Keuangan" }],
+    items,
+  };
+  state.requests.push(r);
+  save(); resetForm(); renderAll();
+  showMsg("ok", asDraft ? "Draft tersimpan (belum bernomor)." : `Pengajuan terkirim ke Keuangan: ${r.number}`);
+  switchTab("daftar");
+}
+
+/* ---------- Badge ---------- */
+function statusBadge(r) {
+  const label = {
+    DRAFT: "Draft", MENUNGGU_KEUANGAN: "Menunggu Keuangan", DIAJUKAN_QS: "Di QS — Menunggu Persetujuan",
+    DISETUJUI_QS: "Disetujui QS — Menunggu Direksi", DISETUJUI_DIREKSI: "Disetujui Direksi", TIDAK_DISETUJUI_QS: "Tidak Disetujui QS", DITOLAK_KEUANGAN: "Ditolak Keuangan",
+  }[r.status] || r.status;
+  return `<span class="badge ${r.status}">${label}</span>`;
+}
+function decisionBadge(it) {
+  if (it.keputusan === "DISETUJUI") return '<span class="badge DISETUJUI">Disetujui</span>';
+  if (it.keputusan === "DITOLAK") return '<span class="badge DITOLAK">Ditolak</span>';
+  return '<span class="badge BELUM_DICEK">Belum Dicek</span>';
+}
+
+/* ---------- 2. Daftar pengajuan (terbaru -> terlama) ---------- */
+function renderRequests() {
+  const fs = $("#fStatus").value, fpro = $("#fProject").value;
+  const rows = sortedRequests().filter((r) => (!fs || r.status === fs) && (!fpro || r.projectId === fpro));
+  if (!rows.length) { $("#requestTable").innerHTML = '<p class="muted">Tidak ada data.</p>'; return; }
+  $("#requestTable").innerHTML = `<table><thead><tr>
+    <th>Nomor</th><th>Tanggal Pengajuan</th><th>Proyek</th><th class="num">Total</th><th class="num">Disetujui</th><th>Status</th><th>Aksi</th></tr></thead><tbody>` +
+    rows.map((r) => `<tr>
+      <td><button class="ghost small" type="button" data-detail="${r.id}">${esc(r.number || "(draft)")}</button></td>
+      <td>${esc(r.date)}</td><td>${esc(projectName(r.projectId))}</td>
+      <td class="num">${rp(totalOf(r))}</td>
+      <td class="num">${r.status === "DRAFT" || r.status === "MENUNGGU_KEUANGAN" ? "-" : rp(approvedTotal(r))}</td>
+      <td>${statusBadge(r)}</td>
+      <td>${r.status === "DISETUJUI_QS" ? `<button class="act small" type="button" data-approve-direksi="${r.id}">Approve ke Direksi</button>` : '<span class="muted">—</span>'}</td></tr>`).join("") + "</tbody></table>";
+}
+
+/* ---------- 3 & 4. Detail: mode "keuangan" | "qs" | "readonly" ---------- */
+function sourceOptions(selected) {
+  return `<option value="">— Pilih keterangan transfer —</option>` +
+    SOURCES.map((s) => `<option value="${esc(s)}"${s === selected ? " selected" : ""}>${esc(s)}</option>`).join("");
+}
+
+function detailHtml(r, mode) {
+  const isKeuangan = mode === "keuangan";
+  const showReviewPanel = isKeuangan && reviewPanelId === r.id && approvedItems(r).length > 0;
+  const rows = r.items.map((it) => {
+    const rejected = it.keputusan === "DITOLAK";
+    const kontrol = isKeuangan
+      ? `<td><select data-source-for="${it.id}">${sourceOptions(it.sumberTransfer)}</select></td>
+         <td style="white-space:nowrap">
+           <button class="okbtn small" type="button" data-decide="DISETUJUI" data-item="${it.id}">Setujui</button>
+           <button class="danger small" type="button" data-decide="DITOLAK" data-item="${it.id}">Tolak</button>
+         </td>`
+      : `<td>${esc(it.sumberTransfer || "-")}</td><td>-</td>`;
+    return `<tr class="${rejected ? "rejected" : ""}">
+      <td>${esc(it.keterangan)}</td><td class="num">${rp(it.nominal)}</td>
+      <td>${decisionBadge(it)}</td>${kontrol}</tr>`;
+  }).join("");
+
+  let aksi = "";
+  if (isKeuangan) {
+    const adaKeputusan = r.items.some((x) => x.keputusan);
+    aksi = `<div class="toolbar" style="margin-top:12px">
+      <button class="act" type="button" data-save-review="${r.id}" ${adaKeputusan ? "" : "disabled"}>Simpan Hasil Pengecekan</button>
+      <span class="muted">Pilih keterangan transfer lalu Setujui/Tolak per baris, kemudian Simpan.</span>
+    </div>`;
+  }
+  if (mode === "qs") {
+    aksi = `<div class="field" style="margin-top:12px;max-width:560px">
+        <label>Catatan QS (opsional — koreksi detail disampaikan via WA ke admin)</label>
+        <textarea id="qsNoteInput" rows="2" placeholder="mis. nominal bon listrik perlu dikoreksi, hubungi admin via WA">${esc(r.qsNote || "")}</textarea>
+      </div>
+      <div class="toolbar">
+        <button class="okbtn" type="button" data-qs="DISETUJUI_QS" data-id="${r.id}">Setujui</button>
+        <button class="danger" type="button" data-qs="TIDAK_DISETUJUI_QS" data-id="${r.id}">Tidak Setujui</button>
+        <button class="ghost" type="button" disabled title="Tombol Edit admin belum aktif pada mockup ini">Edit (nanti)</button>
+      </div>`;
+  }
+  if (mode === "readonly") {
+    aksi = `<div class="toolbar" style="margin-top:12px">
+      ${r.status === "DISETUJUI_QS" ? `<button class="act" type="button" data-approve-direksi="${r.id}">Approve ke Direksi</button>` : ""}
+      <button class="ghost" type="button" disabled title="Tombol Edit admin belum aktif pada mockup ini">Edit (nanti)</button>
+      <span class="muted">Pengajuan sudah melewati tahap Keuangan/QS dan tidak dapat diubah dari halaman ini.</span>
+    </div>`;
+  }
+
+  let panel = "";
+  if (showReviewPanel) {
+    const perSumber = {};
+    approvedItems(r).forEach((it) => { perSumber[it.sumberTransfer] = (perSumber[it.sumberTransfer] || 0) + it.nominal; });
+    panel = `<div class="reviewpanel">
+      <h3>Hasil Pengecekan Keuangan — Baris yang Disetujui</h3>
+      <table><thead><tr><th>Keterangan</th><th>Keterangan Transfer</th><th class="num">Nominal</th></tr></thead><tbody>
+      ${approvedItems(r).map((it) => `<tr><td>${esc(it.keterangan)}</td><td>${esc(it.sumberTransfer)}</td><td class="num">${rp(it.nominal)}</td></tr>`).join("")}
+      </tbody></table>
+      <p class="muted">Subtotal per sumber: ${Object.entries(perSumber).map(([s, v]) => `${esc(s)} <strong>${rp(v)}</strong>`).join(" · ")}</p>
+      <div class="summary"><span>Total yang diajukan ke QS</span><span class="total">${rp(approvedTotal(r))}</span></div>
+      ${rejectedItems(r).length ? `<p class="muted">${rejectedItems(r).length} baris ditolak dan tidak ikut diajukan ke QS.</p>` : ""}
+      <div class="toolbar">
+        <button class="act" type="button" data-forward-qs="${r.id}">Ajukan ke QS</button>
+        <button class="ghost" type="button" data-hide-panel="${r.id}">Kembali Periksa</button>
+      </div>
+    </div>`;
+  }
+
+  return `
+    <p><strong>${esc(r.number || "Draft")}</strong> · ${esc(projectName(r.projectId))} · Tanggal ${esc(r.date)} · ${statusBadge(r)}</p>
+    <table><thead><tr><th>Keterangan</th><th class="num">Nominal</th><th>Status Baris</th>
+      <th>${isKeuangan ? "Keterangan Transfer" : "Sumber Transfer"}</th><th>${isKeuangan ? "Aksi" : ""}</th></tr></thead><tbody>
+    ${rows}
+    <tr><td><strong>Total Pengajuan</strong></td><td class="num"><strong>${rp(totalOf(r))}</strong></td><td colspan="3"></td></tr>
+    </tbody></table>
+    ${aksi}${panel}
+    <div class="hist"><strong>Riwayat:</strong>\n${r.history.map((h) => esc(h.at) + " — " + esc(h.text)).join("\n")}</div>`;
+}
+
+function modeFor(r) {
+  if (r.status === "MENUNGGU_KEUANGAN") return "keuangan";
+  if (r.status === "DIAJUKAN_QS") return "qs";
+  return "readonly";
+}
+
+function renderDetail() {
+  const r = state.requests.find((x) => x.id === selectedId);
+  if (!r) { $("#detailCard").style.display = "none"; return; }
+  $("#detailCard").style.display = "block";
+  $("#detailBody").innerHTML = detailHtml(r, modeFor(r));
+}
+function renderQs() {
+  const rows = sortedRequests().filter((r) => r.status === "DIAJUKAN_QS");
+  $("#qsTable").innerHTML = rows.length
+    ? `<table><thead><tr><th>Nomor</th><th>Tanggal</th><th>Proyek</th><th class="num">Total Disetujui Keuangan</th><th>Status</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td><button class="ghost small" type="button" data-qs-detail="${r.id}">${esc(r.number)}</button></td>
+        <td>${esc(r.date)}</td><td>${esc(projectName(r.projectId))}</td><td class="num">${rp(approvedTotal(r))}</td><td>${statusBadge(r)}</td></tr>`).join("") +
+      "</tbody></table>"
+    : '<p class="muted">Tidak ada pengajuan di antrean QS.</p>';
+  const r = state.requests.find((x) => x.id === selectedQsId);
+  if (r && r.status === "DIAJUKAN_QS") {
+    $("#qsDetailCard").style.display = "block";
+    $("#qsDetailBody").innerHTML = detailHtml(r, "qs");
+  } else { $("#qsDetailCard").style.display = "none"; }
+}
+
+/* ---------- Aksi 3: cek Keuangan per baris ---------- */
+function decideItem(requestId, itemId, keputusan) {
+  const r = state.requests.find((x) => x.id === requestId);
+  if (!r || r.status !== "MENUNGGU_KEUANGAN") return;
+  const it = r.items.find((x) => x.id === itemId);
+  if (!it) return;
+  const sel = document.querySelector(`select[data-source-for="${itemId}"]`);
+  if (keputusan === "DISETUJUI") {
+    const sumber = sel ? sel.value : it.sumberTransfer;
+    if (!sumber) { showMsg("err", "Pilih Keterangan Transfer dulu sebelum menyetujui baris ini."); return; }
+    it.sumberTransfer = sumber;
+  } else {
+    it.sumberTransfer = "";
+  }
+  it.keputusan = keputusan;
+  save(); renderAll();
+}
+
+function saveReview(requestId) {
+  const r = state.requests.find((x) => x.id === requestId);
+  if (!r) return;
+  if (!approvedItems(r).length) {
+    // Semua baris ditolak -> pengajuan ditolak keuangan, tidak lanjut ke QS.
+    r.status = "DITOLAK_KEUANGAN";
+    r.history.push({ at: todayStr(), text: "Semua baris ditolak Keuangan" });
+    reviewPanelId = null;
+    save(); renderAll();
+    showMsg("ok", `${r.number} ditolak Keuangan (semua baris ditolak).`);
+    return;
+  }
+  reviewPanelId = r.id;
+  save(); renderAll();
+  showMsg("ok", "Hasil pengecekan tersimpan. Periksa ringkasan baris yang disetujui untuk diajukan ke QS.");
+}
+
+function forwardToQs(requestId) {
+  const r = state.requests.find((x) => x.id === requestId);
+  if (!r || !approvedItems(r).length) return;
+  r.status = "DIAJUKAN_QS";
+  reviewPanelId = null;
+  r.history.push({ at: todayStr(), text: `Diajukan Keuangan ke QS, total disetujui ${rp(approvedTotal(r))}` });
+  save(); renderAll();
+  showMsg("ok", `Pengajuan ${r.number} diajukan ke QS — Keuangan tidak dapat mengubahnya lagi.`);
+}
+
+/* ---------- Aksi Direksi: approve dari status Disetujui QS ---------- */
+function approveDireksi(requestId) {
+  const r = state.requests.find((x) => x.id === requestId);
+  if (!r || r.status !== "DISETUJUI_QS") return;
+  r.status = "DISETUJUI_DIREKSI";
+  r.history.push({ at: todayStr(), text: "Disetujui Direksi — masuk rekap" });
+  save(); renderAll();
+  showMsg("ok", `Pengajuan ${r.number} disetujui Direksi dan masuk rekap.`);
+}
+
+/* ---------- Aksi 4: keputusan QS ---------- */
+function qsDecide(requestId, keputusan) {
+  const r = state.requests.find((x) => x.id === requestId);
+  if (!r || r.status !== "DIAJUKAN_QS") return;
+  const noteEl = $("#qsNoteInput");
+  r.qsNote = noteEl ? noteEl.value.trim() : "";
+  r.status = keputusan;
+  r.history.push({ at: todayStr(), text: (keputusan === "DISETUJUI_QS" ? "Disetujui QS" : "Tidak disetujui QS") + (r.qsNote ? ` — catatan: ${r.qsNote}` : "") });
+  if (selectedQsId === r.id) selectedQsId = null;
+  save(); renderAll();
+  showMsg("ok", keputusan === "DISETUJUI_QS"
+    ? `${r.number} disetujui QS — menunggu Approve ke Direksi di Daftar Pengajuan.`
+    : `${r.number} tidak disetujui QS${r.qsNote ? ` (catatan: ${r.qsNote})` : ""}. Sampaikan koreksinya via WA ke admin.`);
+}
+
+/* ---------- 5. Rekap & CSV ---------- */
+function rekapRows() {
+  const from = $("#expFrom").value, to = $("#expTo").value;
+  const rows = [];
+  sortedRequests().filter((r) => r.status === "DISETUJUI_DIREKSI").forEach((r) => {
+    if (from && r.date < from) return;
+    if (to && r.date > to) return;
+    const perSumber = Object.fromEntries(SOURCES.map((s) => [s, 0]));
+    approvedItems(r).forEach((it) => { perSumber[it.sumberTransfer] = (perSumber[it.sumberTransfer] || 0) + it.nominal; });
+    rows.push({ id: r.id, number: r.number, date: r.date, project: projectName(r.projectId), total: approvedTotal(r), perSumber });
+  });
+  return rows;
+}
+function shortSource(s) { return s.replace("Transfer by ", ""); }
+function renderRekap() {
+  const rows = rekapRows();
+  if (!rows.length) {
+    $("#rekapBody").innerHTML = '<p class="muted">Belum ada pengajuan disetujui Direksi pada filter ini.</p>';
+    return;
+  }
+  let h = `<table><thead><tr><th>Nomor Pengajuan</th><th>Tanggal</th><th>Proyek</th><th class="num">Total Disetujui</th><th>Ringkasan per Sumber</th><th>Aksi</th></tr></thead><tbody>` +
+    rows.map((x) => `<tr>
+      <td>${esc(x.number)}</td><td>${esc(x.date)}</td><td>${esc(x.project)}</td>
+      <td class="num">${rp(x.total)}</td>
+      <td class="muted">${SOURCES.filter((s) => x.perSumber[s] > 0).map((s) => `${esc(shortSource(s))}: ${rp(x.perSumber[s])}`).join("<br>")}</td>
+      <td style="white-space:nowrap">
+        <button class="ghost small" type="button" data-rekap-detail="${x.id}">${selectedRecapId === x.id ? "Tutup Detail" : "Detail"}</button>
+        <button class="ghost small" type="button" data-export-mock="Excel">Excel</button>
+        <button class="ghost small" type="button" data-export-mock="PDF">PDF</button>
+      </td></tr>`).join("") + "</tbody></table>" +
+    `<div class="summary"><span>Total rekap (semua pengajuan terfilter)</span><span class="total">${rp(rows.reduce((a, x) => a + x.total, 0))}</span></div>`;
+
+  const sel = state.requests.find((x) => x.id === selectedRecapId);
+  if (sel && sel.status === "DISETUJUI_DIREKSI") {
+    const perSumber = Object.fromEntries(SOURCES.map((s) => [s, 0]));
+    approvedItems(sel).forEach((it) => { perSumber[it.sumberTransfer] = (perSumber[it.sumberTransfer] || 0) + it.nominal; });
+    h += `<div class="reviewpanel">
+      <h3>Detail ${esc(sel.number)} — ${esc(projectName(sel.projectId))} · ${esc(sel.date)}</h3>
+      <table><thead><tr><th>Keterangan</th><th>Keterangan Transfer</th><th class="num">Nominal</th></tr></thead><tbody>
+      ${approvedItems(sel).map((it) => `<tr><td>${esc(it.keterangan)}</td><td>${esc(it.sumberTransfer)}</td><td class="num">${rp(it.nominal)}</td></tr>`).join("")}
+      </tbody></table>
+      <p class="muted">Subtotal per sumber: ${SOURCES.map((s) => `${esc(shortSource(s))} <strong>${rp(perSumber[s])}</strong>`).join(" · ")}</p>
+      <div class="summary"><span>Total pengajuan ini</span><span class="total">${rp(approvedTotal(sel))}</span></div>
+      ${rejectedItems(sel).length ? `<p class="muted">${rejectedItems(sel).length} baris ditolak Keuangan tidak ikut dalam rekap.</p>` : ""}
+    </div>`;
+  }
+  $("#rekapBody").innerHTML = h;
+}
+function downloadCsv(name, rows) {
+  const header = ["Nomor Pengajuan", "Tanggal Pengajuan", "Proyek", "Total Disetujui", ...SOURCES];
+  const csv = [header, ...rows.map((x) => [x.number, x.date, x.project, x.total, ...SOURCES.map((s) => x.perSumber[s] || 0)])]
+    .map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ---------- Render & navigasi ---------- */
+function fillSelect(el, items, withAll) {
+  el.innerHTML = (withAll ? '<option value="">Semua</option>' : "") +
+    items.map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
+}
+function switchTab(name) {
+  document.querySelectorAll("#mainNav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("main section").forEach((s) => s.classList.toggle("active", s.id === "tab-" + name));
+}
+function renderAll() {
+  fillSelect($("#reqProject"), state.projects);
+  fillSelect($("#fProject"), state.projects, true);
+  renderRequests(); renderDetail(); renderQs(); renderRekap();
+}
+
+/* ---------- Events ---------- */
+$("#mainNav").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-tab]");
+  if (b) switchTab(b.dataset.tab);
+});
+$("#btnReset").addEventListener("click", () => {
+  if (!confirm("Reset semua data demo di localStorage?")) return;
+  localStorage.removeItem(KEY);
+  state = seed(); selectedId = null; selectedQsId = null; reviewPanelId = null; selectedRecapId = null; save();
+  resetForm(); renderAll(); showMsg("ok", "Data demo direset.");
+});
+$("#formRequest").addEventListener("submit", (e) => { e.preventDefault(); submitRequest(false); });
+$("#btnSaveDraft").addEventListener("click", () => submitRequest(true));
+$("#btnAddItem").addEventListener("click", () => { $("#itemBlocks").insertAdjacentHTML("beforeend", itemRow(null)); recalcFormTotal(); });
+$("#itemBlocks").addEventListener("click", (e) => {
+  const del = e.target.closest("[data-del-item]");
+  if (del) { del.closest(".itemrow").remove(); recalcFormTotal(); }
+});
+$("#itemBlocks").addEventListener("input", recalcFormTotal);
+$("#btnFilter").addEventListener("click", renderRequests);
+$("#btnFilterRekap").addEventListener("click", renderRekap);
+$("#btnExportAll").addEventListener("click", () => downloadCsv("rekap-kas-disetujui-direksi.csv", rekapRows()));
+
+document.addEventListener("click", (e) => {
+  const d = e.target.closest("[data-detail]");
+  if (d) { selectedId = d.dataset.detail; reviewPanelId = null; renderDetail(); return; }
+  const qd = e.target.closest("[data-qs-detail]");
+  if (qd) { selectedQsId = qd.dataset.qsDetail; renderQs(); return; }
+  const dec = e.target.closest("[data-decide]");
+  if (dec) { decideItem(selectedId, dec.dataset.item, dec.dataset.decide); return; }
+  const sv = e.target.closest("[data-save-review]");
+  if (sv) { saveReview(sv.dataset.saveReview); return; }
+  const fw = e.target.closest("[data-forward-qs]");
+  if (fw) { forwardToQs(fw.dataset.forwardQs); return; }
+  const hp = e.target.closest("[data-hide-panel]");
+  if (hp) { reviewPanelId = null; renderDetail(); return; }
+  const qs = e.target.closest("[data-qs]");
+  if (qs) { qsDecide(qs.dataset.id, qs.dataset.qs); return; }
+  const ad = e.target.closest("[data-approve-direksi]");
+  if (ad) { approveDireksi(ad.dataset.approveDireksi); return; }
+  const rd = e.target.closest("[data-rekap-detail]");
+  if (rd) { selectedRecapId = selectedRecapId === rd.dataset.rekapDetail ? null : rd.dataset.rekapDetail; renderRekap(); return; }
+  const exm = e.target.closest("[data-export-mock]");
+  if (exm) { showMsg("ok", `Export ${exm.dataset.exportMock} belum tersedia di mockup ini (tombol hanya penanda).`); return; }
+});
+document.addEventListener("change", (e) => {
+  const sel = e.target.closest("select[data-source-for]");
+  if (!sel) return;
+  const r = state.requests.find((x) => x.id === selectedId);
+  const it = r && r.items.find((x) => x.id === sel.dataset.sourceFor);
+  if (it) { it.sumberTransfer = sel.value; save(); }
+});
+
+/* ---------- Init ---------- */
+save();
+resetForm();
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+# KBS — Kas Proyek Mingguan
+# Hanya database (tanpa build image app):
+#   docker compose up -d db
+# Aplikasi penuh (build image app lalu jalankan):
+#   docker compose up -d --build
+#   docker compose exec app npx prisma db push && docker compose exec app npm run db:seed
+# Mockup statis lama tetap bisa dibuka langsung: mockup/alur-kas.html
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: kbs-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kbs}
+      POSTGRES_USER: ${POSTGRES_USER:-kbs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kbs_dev_password}
+    ports:
+      # 5433 di host: port 5432 di mesin ini sudah dipakai PostgreSQL native Windows.
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - kbs_postgres_data:/var/lib/postgresql/data
+    networks:
+      - kbs_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kbs} -d ${POSTGRES_DB:-kbs}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: kbs-app:latest
+    container_name: kbs-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kbs}:${POSTGRES_PASSWORD:-kbs_dev_password}@db:5432/${POSTGRES_DB:-kbs}?schema=public
+      NODE_ENV: production
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    networks:
+      - kbs_net
+
+volumes:
+  kbs_postgres_data:
+
+networks:
+  kbs_net:
+    driver: bridge
