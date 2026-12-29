@@ -27,6 +27,13 @@ export default function AssignmentForm({ admins, qs, keuangan, direksi, selected
             </label>
           ))}
       </fieldset>
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label htmlFor="company">Perusahaan</label>
+        <select id="company" name="company" defaultValue="">
+          <option value="">— belum ditetapkan —</option>
+          {["Interkon", "Servo", "Inti", "PSA Dasa"].map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </div>
       <div className="toolbar">
         <div className="field"><label>Anggota QS (default)</label>{sel("memberQS", qs, selected.QS ?? "")}</div>
         <div className="field"><label>Anggota Keuangan (default)</label>{sel("memberKEUANGAN", keuangan, selected.KEUANGAN ?? "")}</div>

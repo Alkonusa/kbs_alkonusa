@@ -30,7 +30,9 @@ export async function createProject(fd: FormData) {
     await requireRole("SUPERADMIN");
     const name = z.string().trim().min(1, "Nama proyek wajib diisi.").max(120).parse(one(fd, "name"));
     if (await prisma.cashFlowProject.findUnique({ where: { name } })) throw unprocessable("Nama proyek sudah dipakai.");
-    const p = await prisma.cashFlowProject.create({ data: { name } });
+    const companyName = one(fd, "company");
+    const companyId = companyName ? (await prisma.cashFlowCompany.upsert({ where: { name: companyName }, create: { name: companyName }, update: {} })).id : null;
+    const p = await prisma.cashFlowProject.create({ data: { name, companyId } });
     await syncAssignments(p.id, ids(fd, "adminIds"), memberInput(fd));
     redirect(`/master?msg=${encodeURIComponent(`Proyek "${name}" dibuat.`)}`);
   } catch (e) { fail(e, "/master"); }
@@ -43,7 +45,9 @@ export async function updateProject(fd: FormData) {
     const name = z.string().trim().min(1, "Nama proyek wajib diisi.").max(120).parse(one(fd, "name"));
     const dup = await prisma.cashFlowProject.findFirst({ where: { name, NOT: { id } } });
     if (dup) throw unprocessable("Nama proyek sudah dipakai.");
-    await prisma.cashFlowProject.update({ where: { id }, data: { name } });
+    const companyName2 = one(fd, "company");
+    const companyId2 = companyName2 ? (await prisma.cashFlowCompany.upsert({ where: { name: companyName2 }, create: { name: companyName2 }, update: {} })).id : null;
+    await prisma.cashFlowProject.update({ where: { id }, data: { name, companyId: companyId2 } });
     await syncAssignments(id, ids(fd, "adminIds"), memberInput(fd));
     redirect(`/master/${id}?msg=${encodeURIComponent("Proyek diperbarui.")}`);
   } catch (e) { fail(e, back); }

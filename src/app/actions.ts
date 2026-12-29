@@ -19,6 +19,7 @@ import {
   type TransferSourceLabel,
 } from "@/core/engine/alur-kas/alur-kas";
 import { prisma } from "@/lib/db";
+import { loadPeriodeDetail, getPeriodeForDate, getLatestPeriode } from "@/lib/realisasi";
 import { AppError, conflict, notFound, toErrorResponse, unprocessable } from "@/lib/errors";
 import { assertProjectAccess, requireAccount, requireRole, type Role } from "@/lib/role";
 
@@ -344,7 +345,12 @@ export async function savePotongan(formData: FormData) {
     const s = await loadSubmission(id);
     await assertProjectAccess(account, s.projectId);
     requireStatus(s.status, "DISETUJUI_QS");
-    const sisa = {
+    // Sisa saldo otomatis dari Realisasi bila periode ada; fallback input manual lama.
+    const periodeRef = (await getPeriodeForDate(s.projectId, s.date)) ?? (await getLatestPeriode(s.projectId));
+    const detail = periodeRef ? await loadPeriodeDetail(periodeRef.id) : null;
+    const sisa = detail ? {
+      SMEP: detail.tersedia.SMEP, BU_LULUK: detail.tersedia.BU_LULUK, BU_REGINA: detail.tersedia.BU_REGINA, KANTOR: new Decimal(0),
+    } : {
       SMEP: new Decimal(String(formData.get("sisa-SMEP") ?? "0") || "0"),
       BU_LULUK: new Decimal(String(formData.get("sisa-BU_LULUK") ?? "0") || "0"),
       BU_REGINA: new Decimal(String(formData.get("sisa-BU_REGINA") ?? "0") || "0"),
@@ -354,6 +360,29 @@ export async function savePotongan(formData: FormData) {
     const subs = subtotalKeyMap(s.items);
     const hit = hitungPotongan(subs, sisa);
     await prisma.$transaction(async (tx) => {
+      if (detail) {
+        await tx.$queryRaw`SELECT id FROM "CashFlowRealisasiPeriode" WHERE id = ${detail.periode.id} FOR UPDATE`;
+        const existing = await tx.cashFlowRealisasiSaldoLedger.findFirst({ where: { dipakaiSubmissionId: id } });
+        if (existing) throw conflict("Sisa saldo pengajuan ini sudah terpakai.");
+        const potBySender: Record<string, Decimal> = { SMEP: hit.pot.SMEP, BU_LULUK: hit.pot.BU_LULUK, BU_REGINA: hit.pot.BU_REGINA.plus(hit.pot.KANTOR) };
+        let first = true;
+        for (const [sender, amt] of Object.entries(potBySender)) {
+          if (amt.lte(0)) continue;
+          await tx.cashFlowRealisasiSaldoLedger.create({ data: { periodeId: detail.periode.id, projectId: s.projectId, sender: sender as never, sisaTersedia: sisa[sender as keyof typeof sisa].toFixed(2), dipakaiSubmissionId: first ? id : null, amount: amt.toFixed(2), status: "TERPAKAI" } });
+          first = false;
+        }
+        // Catat transfer dari pengajuan (belum ditransfer; Keuangan menandai manual + tanggal).
+        const subsMap = subtotalKeyMap(s.items);
+        const totalSebelum = subsMap.SMEP.plus(subsMap.BU_LULUK).plus(subsMap.BU_REGINA).plus(subsMap.KANTOR);
+        const firstSender: "SMEP" | "BU_LULUK" | "BU_REGINA" = subsMap.SMEP.gt(0) ? "SMEP" : subsMap.BU_LULUK.gt(0) ? "BU_LULUK" : "BU_REGINA";
+        if (totalSebelum.gt(0)) {
+          await tx.cashFlowRealisasiTransfer.upsert({
+            where: { submissionId: id },
+            create: { periodeId: detail.periode.id, projectId: s.projectId, sender: firstSender, nominalSebelum: totalSebelum.toFixed(2), potongan: hit.totalPotongan.toFixed(2), nominalSetelah: hit.totalDiterima.toFixed(2), submissionId: id, manual: false },
+            update: { nominalSebelum: totalSebelum.toFixed(2), potongan: hit.totalPotongan.toFixed(2), nominalSetelah: hit.totalDiterima.toFixed(2) },
+          });
+        }
+      }
       await tx.cashFlowPotongan.upsert({
         where: { submissionId: id },
         create: {

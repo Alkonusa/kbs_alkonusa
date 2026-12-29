@@ -33,6 +33,10 @@ async function main() {
     texts.map((text, i) => ({ text, at: new Date(base - ageMs + i * 1000) }));
 
   await prisma.$transaction(async (tx) => {
+    await tx.cashFlowRealisasiSaldoLedger.deleteMany();
+    await tx.cashFlowRealisasiTransfer.deleteMany();
+    await tx.cashFlowRealisasiEntry.deleteMany();
+    await tx.cashFlowRealisasiPeriode.deleteMany();
     await tx.cashFlowActivityLog.deleteMany();
     await tx.cashFlowHistory.deleteMany();
     await tx.cashFlowPotongan.deleteMany();
@@ -41,6 +45,7 @@ async function main() {
     await tx.cashFlowProjectMember.deleteMany();
     await tx.cashFlowProjectAdmin.deleteMany();
     await tx.cashFlowSession.deleteMany();
+    await tx.cashFlowCompany.deleteMany();
     await tx.cashFlowProject.deleteMany();
     await tx.cashFlowCounter.deleteMany();
     await tx.cashFlowAccount.deleteMany();
@@ -52,8 +57,10 @@ async function main() {
       accounts.set(a.username, created.id);
     }
 
-    const p1 = await tx.cashFlowProject.create({ data: { name: "Gedung A — Jakarta" } });
-    const p2 = await tx.cashFlowProject.create({ data: { name: "Jembatan B — Bekasi" } });
+    const companies = new Map<string, string>();
+    for (const c of ["Interkon", "Servo", "Inti", "PSA Dasa"]) companies.set(c, (await tx.cashFlowCompany.create({ data: { name: c } })).id);
+    const p1 = await tx.cashFlowProject.create({ data: { name: "Gedung A — Jakarta", companyId: companies.get("Interkon") } });
+    const p2 = await tx.cashFlowProject.create({ data: { name: "Jembatan B — Bekasi", companyId: companies.get("Servo") } });
 
     // Admin Proyek: banyak akun per proyek, dipilih berdasarkan nama.
     await tx.cashFlowProjectAdmin.createMany({
@@ -119,6 +126,12 @@ async function main() {
       { keterangan: "Sewa scaffolding", nominal: 8000000, keputusan: "DISETUJUI", sumber: "SMEP" },
     ], ["Diajukan Admin Proyek ke Keuangan", "Dicek Keuangan, diajukan ke QS", "Disetujui QS — menunggu Direksi"]);
 
+    // Realisasi uji: 3568395 + 15000000 - 11287700 = 7280695
+    {
+      const per = await tx.cashFlowRealisasiPeriode.create({ data: { projectId: p1.id, name: "Periode 1", startDate: new Date(`${today.slice(0, 8)}01T00:00:00.000Z`), endDate: date, saldoAwal: new Prisma.Decimal(3568395), saldoAwalManual: true, createdById: accounts.get("budi") } });
+      await tx.cashFlowRealisasiTransfer.create({ data: { periodeId: per.id, projectId: p1.id, sender: "SMEP", tanggal: date, nominalSebelum: new Prisma.Decimal(15000000), nominalSetelah: new Prisma.Decimal(15000000), statusDitransfer: true, manual: true, markedById: accounts.get("budi") } });
+      await tx.cashFlowRealisasiEntry.create({ data: { periodeId: per.id, date, accountCode: "501", uraian: "Material (disetujui)", nominal: new Prisma.Decimal(11287700), nominalDisetujui: new Prisma.Decimal(11287700), statusKoreksi: "DISETUJUI", createdById: accounts.get("andi"), koreksiById: accounts.get("budi") } });
+    }
     await tx.cashFlowCounter.create({ data: { id: 1, seq: 5 } });
     // AKP-000005 sudah lewat QS; beri potongan tersimpan (nol) agar Direksi dapat approve.
     const s5 = await tx.cashFlowSubmission.findFirst({ where: { number: "AKP-000005" } });

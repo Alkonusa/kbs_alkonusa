@@ -21,5 +21,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/rekap/export).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/rekap/export|api/realisasi/export/bkk).*)"],
 };

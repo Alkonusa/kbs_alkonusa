@@ -43,41 +43,66 @@ enum CashFlowRole {
   PROJECT_MANAGER
 }
 
+enum RealisasiSender {
+  SMEP
+  BU_LULUK
+  BU_REGINA
+}
+
+enum RealisasiKoreksiStatus {
+  BELUM
+  DISETUJUI
+  DITOLAK
+}
+
+enum RealisasiSaldoStatus {
+  TERSEDIA
+  TERPAKAI
+  KOREKSI
+}
+
 // Master proyek milik modul KBS sendiri (isolasi penuh, tanpa relasi ke modul lain).
 model CashFlowProject {
-  id            String              @id @default(cuid())
-  name          String              @unique
-  submissions   CashFlowSubmission[]
-  members       CashFlowProjectMember[]
-  admins        CashFlowProjectAdmin[]
-  createdAt     DateTime            @default(now())
+  id                String                     @id @default(cuid())
+  name              String                     @unique
+  companyId         String?
+  company           CashFlowCompany?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  submissions       CashFlowSubmission[]
+  realisasiPeriodes CashFlowRealisasiPeriode[]
+  members           CashFlowProjectMember[]
+  admins            CashFlowProjectAdmin[]
+  createdAt         DateTime                   @default(now())
 }
 
 // Akun pengguna KBS. SUPERADMIN mengelola master proyek & akun; role lain hanya
 // bertindak pada proyek tempat ia terdaftar (admin: CashFlowProjectAdmin, anggota: CashFlowProjectMember).
 model CashFlowAccount {
-  id           String   @id @default(cuid())
-  name         String   @unique
-  username     String   @unique
-  passwordHash String
-  role         CashFlowRole
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  sessions     CashFlowSession[]
-  members      CashFlowProjectMember[]
-  adminOf      CashFlowProjectAdmin[]
-  createdSubmissions CashFlowSubmission[]
-  potonganFilled CashFlowPotongan[]
+  id                       String                      @id @default(cuid())
+  name                     String                      @unique
+  username                 String                      @unique
+  passwordHash             String
+  role                     CashFlowRole
+  active                   Boolean                     @default(true)
+  createdAt                DateTime                    @default(now())
+  sessions                 CashFlowSession[]
+  members                  CashFlowProjectMember[]
+  adminOf                  CashFlowProjectAdmin[]
+  createdSubmissions       CashFlowSubmission[]
+  potonganFilled           CashFlowPotongan[]
+  createdRealisasiPeriodes CashFlowRealisasiPeriode[]
+  createdRealisasiEntries  CashFlowRealisasiEntry[]    @relation("RealisasiEntryCreator")
+  koreksiRealisasiEntries  CashFlowRealisasiEntry[]    @relation("RealisasiEntryKoreksi")
+  markedRealisasiTransfers CashFlowRealisasiTransfer[]
 }
 
 // Sesi login (token asli hanya di cookie httpOnly; yang disimpan hash-nya).
 model CashFlowSession {
-  id        String   @id @default(cuid())
+  id        String          @id @default(cuid())
   accountId String
   account   CashFlowAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  tokenHash String   @unique
+  tokenHash String          @unique
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime        @default(now())
 
   @@index([accountId])
 }
@@ -106,65 +131,68 @@ model CashFlowProjectAdmin {
 }
 
 model CashFlowSubmission {
-  id          String            @id @default(cuid())
+  id                 String                      @id @default(cuid())
   // Terbit saat diajukan ke Keuangan; draft belum bernomor. Unik + dialokasi atomik via CashFlowCounter.
-  number      String?           @unique
-  projectId   String
-  project     CashFlowProject   @relation(fields: [projectId], references: [id])
-  createdById String?
-  createdBy   CashFlowAccount?  @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  date        DateTime          @db.Date
-  status      CashFlowStatus    @default(DRAFT)
-  qsNote      String            @default("")
-  direksiNote String            @default("")
-  potonganTersimpan Boolean @default(false)
-  potongan    CashFlowPotongan?
-  items       CashFlowItem[]
-  history     CashFlowHistory[]
-  activityLog CashFlowActivityLog[]
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  number             String?                     @unique
+  projectId          String
+  project            CashFlowProject             @relation(fields: [projectId], references: [id])
+  createdById        String?
+  createdBy          CashFlowAccount?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  date               DateTime                    @db.Date
+  status             CashFlowStatus              @default(DRAFT)
+  qsNote             String                      @default("")
+  direksiNote        String                      @default("")
+  potonganTersimpan  Boolean                     @default(false)
+  potongan           CashFlowPotongan?
+  realisasiTransfers CashFlowRealisasiTransfer[]
+  items              CashFlowItem[]
+  history            CashFlowHistory[]
+  activityLog        CashFlowActivityLog[]
+  createdAt          DateTime                    @default(now())
+  updatedAt          DateTime                    @updatedAt
 
   @@index([status])
   @@index([createdAt])
 }
 
 model CashFlowItem {
-  id              String            @id @default(cuid())
-  submissionId    String
-  submission      CashFlowSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-  keterangan      String
-  nominal         Decimal           @db.Decimal(18, 2)
-  nominalUsulPm   Decimal?          @db.Decimal(18, 2)
-  alasanPm        String            @default("")
-  keputusanPm     CashFlowDecision?
-  nominalFinal    Decimal?          @db.Decimal(18, 2)
-  alasanFinal     String            @default("")
-  keputusan       CashFlowDecision?
-  sumberTransfer  TransferSource?
-  urutan          Int               @default(0)
+  id             String             @id @default(cuid())
+  submissionId   String
+  submission     CashFlowSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  keterangan     String
+  nominal        Decimal            @db.Decimal(18, 2)
+  nominalUsulPm  Decimal?           @db.Decimal(18, 2)
+  alasanPm       String             @default("")
+  keputusanPm    CashFlowDecision?
+  nominalFinal   Decimal?           @db.Decimal(18, 2)
+  alasanFinal    String             @default("")
+  keputusan      CashFlowDecision?
+  sumberTransfer TransferSource?
+  urutan         Int                @default(0)
 
   @@index([submissionId])
 }
 
 // Potongan sisa saldo KBS per sumber, diinput manual Keuangan (modul BKK belum tersedia).
 model CashFlowPotongan {
-  id           String            @id @default(cuid())
-  submissionId String            @unique
+  id           String             @id @default(cuid())
+  submissionId String             @unique
   submission   CashFlowSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-  sisaSmtp     Decimal           @db.Decimal(18, 2) @default(0)
-  sisaBuLuluk  Decimal           @db.Decimal(18, 2) @default(0)
-  sisaBuRegina Decimal           @db.Decimal(18, 2) @default(0)
-  sisaKantor   Decimal           @db.Decimal(18, 2) @default(0)
-  potSmtp      Decimal           @db.Decimal(18, 2) @default(0)
-  potBuLuluk   Decimal           @db.Decimal(18, 2) @default(0)
-  potBuRegina  Decimal           @db.Decimal(18, 2) @default(0)
-  potKantor    Decimal           @db.Decimal(18, 2) @default(0)
+  sisaSmtp     Decimal            @default(0) @db.Decimal(18, 2)
+  sisaBuLuluk  Decimal            @default(0) @db.Decimal(18, 2)
+  sisaBuRegina Decimal            @default(0) @db.Decimal(18, 2)
+  sisaKantor   Decimal            @default(0) @db.Decimal(18, 2)
+  potSmtp      Decimal            @default(0) @db.Decimal(18, 2)
+  potBuLuluk   Decimal            @default(0) @db.Decimal(18, 2)
+  potBuRegina  Decimal            @default(0) @db.Decimal(18, 2)
+  potKantor    Decimal            @default(0) @db.Decimal(18, 2)
   filledById   String?
-  filledBy     CashFlowAccount?  @relation(fields: [filledById], references: [id], onDelete: SetNull)
-  filledAt     DateTime          @default(now())
+  filledBy     CashFlowAccount?   @relation(fields: [filledById], references: [id], onDelete: SetNull)
+  filledAt     DateTime           @default(now())
+
   @@index([submissionId])
 }
+
 model CashFlowHistory {
   id           String             @id @default(cuid())
   submissionId String
@@ -183,14 +211,102 @@ model CashFlowCounter {
 
 // Pengganti ActivityLog aplikasi utama untuk aplikasi standalone ini; ditulis dalam transaksi yang sama.
 model CashFlowActivityLog {
-  id           String             @id @default(cuid())
+  id           String              @id @default(cuid())
   submissionId String?
   submission   CashFlowSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   actorRole    String
   actorId      String?
   action       String
-  detail       String             @default("")
-  at           DateTime           @default(now())
+  detail       String              @default("")
+  at           DateTime            @default(now())
 
   @@index([submissionId])
+}
+
+model CashFlowCompany {
+  id       String            @id @default(cuid())
+  name     String            @unique
+  projects CashFlowProject[]
+}
+
+model CashFlowRealisasiPeriode {
+  id              String                         @id @default(cuid())
+  projectId       String
+  project         CashFlowProject                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name            String                         @default("")
+  startDate       DateTime                       @db.Date
+  endDate         DateTime                       @db.Date
+  saldoAwal       Decimal                        @default(0) @db.Decimal(18, 2)
+  saldoAwalManual Boolean                        @default(false)
+  locked          Boolean                        @default(false)
+  createdById     String?
+  createdBy       CashFlowAccount?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime                       @default(now())
+  updatedAt       DateTime                       @updatedAt
+  entries         CashFlowRealisasiEntry[]
+  transfers       CashFlowRealisasiTransfer[]
+  ledger          CashFlowRealisasiSaldoLedger[]
+
+  @@unique([projectId, startDate, endDate])
+  @@index([projectId, startDate])
+}
+
+model CashFlowRealisasiEntry {
+  id               String                   @id @default(cuid())
+  periodeId        String
+  periode          CashFlowRealisasiPeriode @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  date             DateTime?                @db.Date
+  accountCode      String
+  uraian           String
+  nominal          Decimal                  @db.Decimal(18, 2)
+  nominalDisetujui Decimal?                 @db.Decimal(18, 2)
+  catatanKoreksi   String                   @default("")
+  statusKoreksi    RealisasiKoreksiStatus   @default(BELUM)
+  createdById      String?
+  createdBy        CashFlowAccount?         @relation(fields: [createdById], references: [id], onDelete: SetNull, name: "RealisasiEntryCreator")
+  koreksiById      String?
+  koreksiBy        CashFlowAccount?         @relation(fields: [koreksiById], references: [id], onDelete: SetNull, name: "RealisasiEntryKoreksi")
+  urutan           Int                      @default(0)
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  @@index([periodeId, urutan])
+}
+
+model CashFlowRealisasiTransfer {
+  id               String                   @id @default(cuid())
+  periodeId        String
+  periode          CashFlowRealisasiPeriode @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  projectId        String
+  sender           RealisasiSender
+  tanggal          DateTime?                @db.Date
+  nominalSebelum   Decimal                  @default(0) @db.Decimal(18, 2)
+  potongan         Decimal                  @default(0) @db.Decimal(18, 2)
+  nominalSetelah   Decimal                  @default(0) @db.Decimal(18, 2)
+  statusDitransfer Boolean                  @default(false)
+  submissionId     String?                  @unique
+  submission       CashFlowSubmission?      @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  manual           Boolean                  @default(false)
+  catatan          String                   @default("")
+  markedById       String?
+  markedBy         CashFlowAccount?         @relation(fields: [markedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  @@index([periodeId, statusDitransfer])
+}
+
+model CashFlowRealisasiSaldoLedger {
+  id                  String                   @id @default(cuid())
+  periodeId           String
+  periode             CashFlowRealisasiPeriode @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  projectId           String
+  sender              RealisasiSender
+  sisaTersedia        Decimal                  @db.Decimal(18, 2)
+  dipakaiSubmissionId String?                  @unique
+  amount              Decimal                  @default(0) @db.Decimal(18, 2)
+  status              RealisasiSaldoStatus     @default(TERSEDIA)
+  createdAt           DateTime                 @default(now())
+
+  @@index([periodeId, sender, status])
 }

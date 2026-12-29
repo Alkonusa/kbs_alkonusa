@@ -56,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   const role = account.role as Role;
-  const nav = NAV[role] ?? NAV.ADMIN_PROYEK;
+  const nav = [...(NAV[role] ?? NAV.ADMIN_PROYEK), { href: "/realisasi", label: "Realisasi" }];
 
   return (
     <html lang="id" className={`${lexend.variable} ${sourceSans.variable}`}>
